@@ -25,6 +25,12 @@ const game = new Game({
   correctPoints: clamp(process.env.CORRECT_POINTS, 1, 1, 10000),
   wrongPoints: clamp(process.env.WRONG_POINTS, 1, 1, 10000)
 });
+const referee = game.referee;
+function hostQuestion() { return referee.active ? null : game.questions.hostCurrent(); }
+function tickMatch() {
+  if (referee.tick()) broadcastState();
+}
+const matchTimer = setInterval(tickMatch, 100);
 const activePlayers = new Map();
 const sockets = new Set();
 function clamp(raw, fallback, min, max) {
@@ -39,7 +45,7 @@ function broadcastState() {
   for (const ws of sockets) send(ws, 'state', { state });
 }
 function broadcastHostQuestion() {
-  const question = game.questions.hostCurrent();
+  const question = hostQuestion();
   for (const ws of sockets) {
     if (ws.isHost) send(ws, 'host-question', { question });
   }
@@ -97,7 +103,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   if (pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, app: 'Casino Party LAN', apkReady: !!findApk(), questions: game.questions.stats().total, players: game.players().length }));
+    res.end(JSON.stringify({ ok: true, app: 'Casino Party LAN', apkReady: !!findApk(), questions: game.questions.stats().total, autoQuestions: require('./referee').catalogue.total, players: game.players().length }));
     return;
   }
   // The optional recorded desk bell lives in persistent CasaOS storage;
@@ -146,6 +152,7 @@ wss.on('connection', (ws) => {
     catch { fail(ws, 'صيغة رسالة غير صحيحة'); return; }
     if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
     try {
+      tickMatch();
       if (msg.type === 'join') {
         const player = game.join(msg.name, msg.token);
         const prev = activePlayers.get(player.id);
@@ -164,6 +171,12 @@ wss.on('connection', (ws) => {
         const result = game.buzz(ws.playerId, msg.roundId);
         send(ws, 'buzz-result', result);
         if (result.ok) broadcastState();
+      } else if (msg.type === 'answer') {
+        if (!ws.playerId || activePlayers.get(ws.playerId) !== ws) throw Error('لازم تدخل باسمك الأول');
+        if (referee.answer(ws.playerId, msg.roundId, msg.choice)) {
+          send(ws, 'answer-correct', { playerId: ws.playerId, roundId: msg.roundId, points: game.correctPoints });
+        }
+        broadcastState();
       } else if (msg.type === 'host-login') {
         if (ws.failedLogins >= 5) { fail(ws, 'محاولات دخول كتير؛ افتح الاتصال من جديد بعد شوية'); ws.close(1008); return; }
         if (!pinMatches(msg.pin)) { ws.failedLogins++; fail(ws, 'كلمة مرور المذيع غلط'); return; }
@@ -171,10 +184,13 @@ wss.on('connection', (ws) => {
         ws.failedLogins = 0;
         send(ws, 'host-ok');
         send(ws, 'state', { state: game.state() });
-        send(ws, 'host-question', { question: game.questions.hostCurrent() });
+        send(ws, 'host-question', { question: hostQuestion() });
       } else if (msg.type === 'host-action') {
         if (!ws.isHost) { fail(ws, 'مطلوب تسجيل دخول المذيع'); return; }
+        if (referee.active && !['auto-start', 'auto-stop'].includes(msg.action)) throw Error('اقفل الحكم التلقائي الأول');
         switch (msg.action) {
+          case 'auto-start': referee.start(msg); break;
+          case 'auto-stop': referee.stop(); break;
           case 'open': game.open(); break;
           case 'correct': {
             // Only a correct answer awarded by the host triggers the reward chime.
@@ -210,6 +226,7 @@ wss.on('connection', (ws) => {
         broadcastHostQuestion();
       } else if (msg.type === 'questions-import') {
         if (!ws.isHost) { fail(ws, 'مطلوب تسجيل دخول المذيع'); return; }
+        if (referee.active) throw Error('اقفل الحكم التلقائي الأول');
         if (!Array.isArray(msg.questions)) { fail(ws, 'الملف لازم يحتوي قائمة أسئلة'); return; }
         const state = game.replaceQuestions(msg.questions);
         send(ws, 'import-ok', { count: state.questionStats.total });
@@ -237,6 +254,7 @@ const heartbeat = setInterval(() => {
 server.listen(PORT, '0.0.0.0', () => console.log(`Casino Party LAN: http://0.0.0.0:${PORT}`));
 function shutdown() {
   clearInterval(heartbeat);
+  clearInterval(matchTimer);
   for (const ws of sockets) ws.terminate();
   wss.close();
   server.close(() => { game.stop(); process.exit(0); });

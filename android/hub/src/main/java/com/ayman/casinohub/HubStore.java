@@ -20,7 +20,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Local persistent game records. Nothing is uploaded or requires a cloud account. */
-public final class HubStore extends SQLiteOpenHelper {
+public final class HubStore extends SQLiteOpenHelper implements AutoReferee.Records {
     private final Context app;
     private final SecureRandom random = new SecureRandom();
     private JSONObject selectedQuestion;
@@ -29,6 +29,7 @@ public final class HubStore extends SQLiteOpenHelper {
         super(context.getApplicationContext(), "casino-phone-hub.db", null, 1);
         app = context.getApplicationContext();
         setWriteAheadLoggingEnabled(true);
+        getWritableDatabase().execSQL("CREATE TABLE IF NOT EXISTS party_seen (text TEXT PRIMARY KEY)");
         if (count("questions") == 0) {
             try (InputStream in = app.getAssets().open("text_only_1000.json")) {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -56,6 +57,27 @@ public final class HubStore extends SQLiteOpenHelper {
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         // Version 1 starts with a separate SQLite database; future migrations preserve data.
+    }
+
+    @Override public Set<String> seenQuestions() {
+        Set<String> seen = new HashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT text FROM party_seen", null)) {
+            while (c.moveToNext()) seen.add(c.getString(0));
+        }
+        return seen;
+    }
+    @Override public void markSeen(String text) {
+        getWritableDatabase().execSQL("INSERT OR IGNORE INTO party_seen(text) VALUES (?)", new Object[]{text});
+    }
+    @Override public void forgetSeen(java.util.List<String> texts) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (String text : texts) db.delete("party_seen", "text=?", new String[]{text});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     private int count(String table) {

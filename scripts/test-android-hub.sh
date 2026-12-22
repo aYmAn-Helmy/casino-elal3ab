@@ -5,10 +5,20 @@ PACKAGE="com.ayman.casinoelal3ab.hub"
 APK="android/hub/build/outputs/apk/debug/hub-debug.apk"
 test -s "$APK"
 
-adb install -r "$APK"
+adb install -r -g "$APK"
 adb shell am start -n "$PACKAGE/com.ayman.casinohub.HubActivity"
 sleep 3
-adb shell am start-foreground-service -n "$PACKAGE/com.ayman.casinohub.HubService"
+# Start the private foreground service through the same button as the player.
+adb shell uiautomator dump /sdcard/hub-ui.xml >/dev/null
+adb pull /sdcard/hub-ui.xml /tmp/hub-ui.xml >/dev/null
+read -r x y < <(python3 - <<'PYT'
+import re, xml.etree.ElementTree as ET
+button = next(n for n in ET.parse("/tmp/hub-ui.xml").iter("node") if "تشغيل السيرفر" in n.attrib.get("text", ""))
+a,b,c,d = map(int,re.findall(r"\d+",button.attrib["bounds"]))
+print((a+c)//2,(b+d)//2)
+PYT
+)
+adb shell input tap "$x" "$y"
 adb forward tcp:3000 tcp:3000
 
 echo "Checking the real Android HTTP listener over adb forward..."
@@ -25,7 +35,7 @@ if [[ "$healthy" != "1" ]]; then
   echo "Phone Hub server did not start in Android emulator" >&2
   exit 1
 fi
-node -e "const j = require('/tmp/casino-hub-health.json'); if (!j.ok || j.questions !== 1000) { console.error(j); process.exit(1) }; console.log('Hub HTTP ready with', j.questions, 'questions')"
+node -e "const j = require('/tmp/casino-hub-health.json'); if (!j.ok || j.questions !== 1000 || j.autoQuestions !== 1008) { console.error(j); process.exit(1) }; console.log('Hub HTTP ready with', j.questions, 'questions')"
 
 PIN="$(adb shell run-as "$PACKAGE" cat shared_prefs/casino-hub-settings.xml | sed -n 's/.*<string name="host-pin">\([^<]*\)<\/string>.*/\1/p' | tr -d '\r' | head -n1)"
 if [[ "${#PIN}" -lt 16 ]]; then

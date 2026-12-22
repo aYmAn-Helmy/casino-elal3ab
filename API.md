@@ -1,3 +1,13 @@
+## Match protocol in v0.3.0
+
+A player socket can also log in as a host. Start a match with at least one connected player and no open manual round.
+
+- Authenticated host sends `{"type":"host-action","action":"auto-start","count":10,"category":"","level":0}`. Counts are 5, 10, 15 or 20. An empty category and level 0 select all, otherwise use `state.partyBank.categories` and levels 1 to 3.
+- `state.auto` is null in manual play. During a match it contains count, number, attempt and remainingMs measured at send time. Public question data includes text, category, level and shuffled options. Even an authenticated host gets a null host-question in this mode.
+- Phases run from ready to open, answering and reveal. A new roundId is assigned on every opening. Buzz normally, then only the active socket of the winning player may send `{"type":"answer","roundId":1,"choice":0}` with the latest roundId and a zero-based choice. No client time or points are accepted.
+- Only reveal and finished expose `state.auto.answer`. The player list shows match scores until the host sends `{"type":"host-action","action":"auto-stop"}`. The finished phase also allows another auto-start. With everyone offline the next draw waits in waiting.
+- Legacy imports, cards and manual adjudication are disabled during a match. `/api/health` returns manual questions and autoQuestions separately.
+
 # Casino Party LAN — WebSocket protocol (MVP)
 
 Connect to: `ws://CASAOS_IP:3000/ws` on the local LAN. For browser origins, connect from the same host; non-browser mobile clients may have no Origin header.

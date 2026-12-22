@@ -61,7 +61,7 @@ public final class HubActivity extends Activity {
     private String addressSignature = "";
     private String selectedIp = "";
     private ImageView qr;
-    private Button openAdmin;
+    private Button openAdmin, playMatch;
     private String lastDisplayedUrl = "";
     private boolean showingAdmin = false;
 
@@ -131,6 +131,7 @@ public final class HubActivity extends Activity {
 
     private void makeDashboard() {
         showingAdmin = false;
+        addressSignature = lastDisplayedUrl = "";
         if (adminView != null) {
             adminView.stopLoading();
             adminView.destroy();
@@ -156,6 +157,7 @@ public final class HubActivity extends Activity {
         content.addView(status, new LinearLayout.LayoutParams(-1, px(60)));
 
         button("▶ تشغيل السيرفر على الموبايل", Color.rgb(19, 131, 89), content, this::startHub);
+        playMatch = button("🎮 العب بحكم تلقائي", BLUE, content, () -> showPage(true));
         button("⏹ إيقاف السيرفر", Color.rgb(163, 53, 77), content, this::stopHub);
         button("⚙ فتح إعدادات الهوتسبوت", BLUE, content, () -> {
             try { startActivity(new Intent("android.settings.TETHER_SETTINGS")); }
@@ -194,7 +196,7 @@ public final class HubActivity extends Activity {
         secret.setBackground(background(PANEL));
         content.addView(secret);
         button("📋 نسخ رمز المذيع", BLUE, content, () -> copy("رمز المذيع", pin));
-        openAdmin = button("🎤 افتح لوحة تحكم المذيع", Color.rgb(19, 131, 89), content, this::showAdmin);
+        openAdmin = button("🎤 افتح لوحة تحكم المذيع", Color.rgb(19, 131, 89), content, () -> showPage(false));
         addText(content, "🌐 اللاعبون يدخلوا من المتصفح أو APK اللاعب. شاشة التلفزيون: نفس الرابط مع /screen.", 14, MUTED);
         addText(content, "⚠ خليك فاتح السيرفر من الإشعار، وسيب الموبايل على الشاحن. بعض الهواتف بتفصل الهوتسبوت أو تقيّد التطبيقات في الخلفية.", 13, MUTED);
         refresh();
@@ -262,6 +264,7 @@ public final class HubActivity extends Activity {
         status.setText(HubService.running ? "🟢 السيرفر شغال — بورت 3000" :
                 HubService.lastError.isEmpty() ? "⚪ السيرفر متوقف" :
                         "🔴 تعذر بدء السيرفر: " + HubService.lastError);
+        if (playMatch != null) playMatch.setEnabled(HubService.running);
         if (openAdmin != null) openAdmin.setEnabled(HubService.running);
         List<Address> addrs = findLanAddresses();
         if (addrs.isEmpty()) {
@@ -312,7 +315,7 @@ public final class HubActivity extends Activity {
             Intent start = new Intent(this, HubService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(start);
             else startService(start);
-            status.setText("⏳ بنشغّل السيرفر والـ1000 سؤال...");
+            status.setText("⏳ بنشغّل السيرفر وبنك الأسئلة...");
         } catch (Exception e) {
             Toast.makeText(this, "مش قادر أشغل السيرفر: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -325,7 +328,7 @@ public final class HubActivity extends Activity {
         handler.postDelayed(this::refresh, 500);
     }
 
-    private void showAdmin() {
+    private void showPage(boolean player) {
         if (!HubService.running) {
             Toast.makeText(this, "شغّل السيرفر الأول", Toast.LENGTH_SHORT).show();
             return;
@@ -341,7 +344,7 @@ public final class HubActivity extends Activity {
         back.setText("↩ رجوع للـHub");
         back.setOnClickListener(v -> makeDashboard());
         header.addView(back);
-        TextView title = label("🎤 لوحة المذيع", 18, Color.WHITE);
+        TextView title = label(player ? "العب مع أصحابك" : "🎤 لوحة المذيع", 18, Color.WHITE);
         title.setTypeface(null, Typeface.BOLD);
         header.addView(title);
         root.addView(header);
@@ -350,9 +353,19 @@ public final class HubActivity extends Activity {
         adminView.getSettings().setDomStorageEnabled(true);
         adminView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         adminView.setWebChromeClient(new WebChromeClient());
-        adminView.setWebViewClient(new WebViewClient());
+        String url = "http://127.0.0.1:3000/" + (player ? "play" : "admin");
+        adminView.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String loaded) {
+                // Authorize the local host without putting a PIN in links, logs or storage on the page.
+                if (player && view == adminView && HubService.running && url.equals(loaded) && url.equals(view.getUrl())) {
+                    String pin = org.json.JSONObject.quote(getOrMakeHostPin(HubActivity.this));
+                    view.evaluateJavascript("if(location.href===" + org.json.JSONObject.quote(url)
+                            + " && window.openLocalMatch) window.openLocalMatch(" + pin + ");", null);
+                }
+            }
+        });
         root.addView(adminView, new LinearLayout.LayoutParams(-1, 0, 1));
-        adminView.loadUrl("http://127.0.0.1:3000/admin");
+        adminView.loadUrl(url);
     }
 
     private final Runnable refreshTask = new Runnable() {

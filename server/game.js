@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const { DatabaseSync } = require('node:sqlite');
+const { Referee } = require('./referee');
 const { QuestionBank } = require('./questions');
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
@@ -30,6 +31,7 @@ class Game {
     if (!columns.has('yellow_cards')) this.db.exec('ALTER TABLE players ADD COLUMN yellow_cards INTEGER NOT NULL DEFAULT 0');
     if (!columns.has('red_cards')) this.db.exec('ALTER TABLE players ADD COLUMN red_cards INTEGER NOT NULL DEFAULT 0');
     this.questions = new QuestionBank(this.db);
+    this.referee = new Referee(this);
     // Seed the current 1000 text-only questions only when the bank is empty.
     // Keep any existing imported bank untouched.
     if (this.questions.stats().total === 0) {
@@ -74,7 +76,7 @@ class Game {
     return { ...this.getPlayer(id), token: newToken };
   }
   setConnected(playerId, connected) {
-    if (connected) this.connected.add(playerId);
+    if (connected) { this.connected.add(playerId); this.referee.join(playerId); }
     else this.connected.delete(playerId);
   }
   players() {
@@ -89,7 +91,8 @@ class Game {
       winnerId: this.winnerId, winnerName: winner ? winner.name : null,
       players, question: this.questions.publicCurrent(), questionStats: this.questions.stats(),
       correctPoints: this.correctPoints, wrongPoints: this.wrongPoints,
-      lastEvent: this.lastEvent, serverTime: Date.now()
+      lastEvent: this.lastEvent, serverTime: Date.now(),
+      ...this.referee.view(players)
     };
   }
   open() {
@@ -104,6 +107,12 @@ class Game {
     if (!this.getPlayer(playerId)) return { ok: false, reason: 'اللاعب غير مسجل' };
     if (this.phase !== 'open') return { ok: false, reason: 'الجرس مقفول' };
     if (!Number.isInteger(submittedRoundId) || submittedRoundId !== this.roundId) return { ok: false, reason: 'ضغطة من جولة قديمة' };
+    if (this.referee.active) {
+      if (!this.connected.has(playerId) || this.referee.clock() >= this.referee.deadline) {
+        return { ok: false, reason: 'انتهى وقت الجرس' };
+      }
+      this.referee.buzzed();
+    }
     this.winnerId = playerId;
     this.phase = 'answering';
     this.lastEvent = `${this.getPlayer(playerId).name} كسب الجرس`;

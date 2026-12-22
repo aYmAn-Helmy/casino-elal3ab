@@ -1,9 +1,45 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اللاعب | Casino Party LAN</title><link rel="stylesheet" href="/style.css"></head><body>
-<main class="container narrow"><header class="hero"><div class="brand">🎮 CASINO PARTY LAN</div><h1 id="room">لعبة الجرس</h1><span id="connection" class="pill red">جاري الاتصال...</span></header>
-<section class="card" id="joinPanel"><h2>دخول اللاعب</h2><form id="joinForm"><label for="name">اسمك</label><input id="name" name="name" maxlength="24" autocomplete="nickname" placeholder="اكتب اسمك" required><button class="action block" type="submit">ادخل الغرفة</button></form></section>
-<section class="card center" id="gamePanel" hidden><div class="row between"><strong id="playerName"></strong><span class="pill gold" id="score">0 نقطة</span></div><h2 id="status" style="margin-top:20px">مستني المذيع</h2><p class="muted" id="detail">الجرس هيفتح بعد بدء الجولة</p><div class="buzz-wrap"><button class="buzzer" type="button" id="buzzer" disabled aria-label="الضغط على الجرس">🔔<br>الجرس</button></div><p class="notice" id="feedback" role="status"></p><div class="row center-controls">
-  <button class="action secondary" id="rename" type="button">تغيير الاسم</button>
-  <button class="action secondary" id="soundToggle" type="button" aria-pressed="true">🔊 الصوت شغال</button>
-</div><p class="muted small" id="soundHint">صوت مع الضغطة، ونغمة نجاح لما المذيع يحسب إجابتك صح ويضيف النقاط. مفيش صوت قفل.</p></section>
-<section class="card"><h3>🏆 ترتيب اللاعبين</h3><ul class="score-list" id="scores"><li class="muted">لاعبين الغرفة هيظهروا هنا</li></ul></section><footer><a href="/">الرئيسية</a> · صوت الجرس الحقيقي: <a href="https://orangefreesounds.com/desk-bell-sound/" rel="noopener noreferrer" target="_blank">Alexander / Orange Free Sounds (CC BY 4.0)</a></footer></main>
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101a2c">
+<title>اللعب | كازينو الألعاب</title><link rel="stylesheet" href="/style.css"></head>
+<body class="phone">
+<main class="container narrow">
+  <header class="row between mast">
+    <div><div class="brand">كازينو الألعاب</div><h1 id="room">لعبة الجرس</h1></div>
+    <span id="connection" class="pill red">جاري الاتصال…</span>
+  </header>
+  <section class="card" id="joinPanel">
+    <h2>هتلعب باسم إيه؟</h2>
+    <p class="muted" id="intro">ادخل باسمك واستنى الجرس. لو إنت صاحب الغرفة تقدر تشغّل الحكم التلقائي وتلعب مع أصحابك.</p>
+    <form id="joinForm">
+      <label for="name">اسم اللاعب</label>
+      <input id="name" name="name" maxlength="24" autocomplete="nickname" placeholder="اكتب اسمك" required>
+      <button class="action primary block" type="submit">ادخل الغرفة</button>
+    </form>
+  </section>
+  <section class="card center" id="gamePanel" hidden>
+    <div class="row between identity"><strong id="playerName"></strong><span class="pill gold" id="score">0 نقطة</span></div>
+    <div id="partyStage" hidden></div>
+    <div id="messageArea">
+      <h2 id="status">مستني المذيع</h2><p class="muted" id="detail"></p>
+    </div>
+    <div class="buzz-wrap" id="buzzWrap">
+      <button class="buzzer" type="button" id="buzzer" disabled aria-label="الضغط على الجرس">🔔 الجرس</button>
+    </div>
+    <p class="notice" id="feedback" role="status"></p>
+    <details id="autoBox" class="auto-config"><summary>حكم تلقائي · العب مع أصحابك</summary>
+      <div id="matchForm"></div>
+    </details>
+    <div class="row center-controls">
+      <button class="action secondary" id="rename" type="button">تغيير الاسم</button>
+      <button class="action secondary" id="soundToggle" type="button" aria-pressed="true">🔊 الصوت شغال</button>
+    </div><p class="muted small" id="soundHint"></p>
+  </section>
+  <section class="card">
+    <div class="row between"><h3 id="boardTitle">ترتيب اللاعبين</h3><span id="online" class="muted small"></span></div>
+    <ul class="score-list" id="scores"><li class="muted">لاعبين الغرفة هيظهروا هنا</li></ul>
+  </section>
+  <footer><a href="/">الرئيسية</a> · صوت الجرس الحقيقي من <a href="https://orangefreesounds.com/desk-bell-sound/" rel="noopener noreferrer" target="_blank">Alexander / Orange Free Sounds (CC BY 4.0)</a></footer>
+</main>
 <script src="/shared.js"></script><script src="/audio.js"></script><script src="/play.js"></script></body></html>

@@ -44,19 +44,18 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.2.0
-          target_commitish: main
-          name: Casino El Al3ab v0.2.0
+          tag_name: v0.3.0
+          target_commitish: ${{ github.sha }}
+          name: Casino El Al3ab v0.3.0
           files: |
             casino-elal3ab.apk
             casino-elal3ab-hub.apk
             bell.mp3
           body: |
-            Casino El Al3ab Android client for CasaOS LAN.
-            Install on Android, enter the CasaOS mini-PC IP and port, then play.
-            This test APK is signed using a temporary debug key; later versions may need reinstalling.
-            v0.2.0: NEW Android phone-hosted Hub APK. One Android phone hosts the full 1000-question HTTP/WebSocket game; other devices join via Wi-Fi/hotspot with browser or player APK. No CasaOS required.
-            Score +1 correct, -1 wrong; buzzer reopens for everybody. Yellow -1, red -3. Optional recorded desk bell (CC BY 4.0).
+            شغّل تطبيق Hub على موبايل أندرويد واحد واضغط «العب بحكم تلقائي». باقي اللاعبين يمسحوا QR من نفس الشبكة.
+            1008 سؤال بأربع اختيارات و14 قسم و3 مستويات، بالإضافة إلى 1000 سؤال للمذيع اليدوي.
+            The Hub works offline. The other APK is the optional player client. Debug signing keys can change between builds.
+            Correct +1, incorrect or missed answer −1. Up to three attempts per question. Manual mode retains cards.
             Mute/unmute is available in player UI and saved locally.
             Physical bell recording by Alexander / Orange Free Sounds (CC BY 4.0):
             https://orangefreesounds.com/desk-bell-sound/

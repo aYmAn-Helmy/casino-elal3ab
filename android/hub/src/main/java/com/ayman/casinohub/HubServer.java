@@ -41,11 +41,29 @@ public final class HubServer extends NanoWSD {
     private final Set<Client> clients = new HashSet<>();
     private final Map<String, Client> activePlayers = new HashMap<>();
 
+    private final AutoReferee referee;
+    private java.util.Timer timer;
+    private boolean stopped;
+
+    private synchronized void tickMatch() {
+        if (stopped) return;
+        try {
+            if (referee.tick()) broadcast();
+        } catch (Exception e) {
+            Log.e(TAG, "Match interrupted", e);
+            if (referee.active) referee.stop();
+            rules.lastEvent = "حصل خطأ أثناء الماتش. جرّب تبدأ من جديد";
+            try { broadcast(); } catch (Exception ignored) { }
+        }
+    }
+
     public HubServer(Context context, String pin) throws Exception {
         super(PORT);
         assets = context.getApplicationContext().getAssets();
         store = new HubStore(context);
         adminPin = pin;
+        referee = new AutoReferee(rules, store, activePlayers.keySet(), android.os.SystemClock::elapsedRealtime,
+                assets.open("party.json"));
     }
 
     private Response text(Status status, String value) {
@@ -70,6 +88,7 @@ public final class HubServer extends NanoWSD {
                     health.put("ok", true);
                     health.put("app", "Casino Phone Hub");
                     health.put("questions", store.stats().getInt("total"));
+                    health.put("autoQuestions", referee.size());
                     health.put("players", store.players(activePlayers.keySet()).length());
                     health.put("apkReady", false);
                 }
@@ -151,6 +170,7 @@ public final class HubServer extends NanoWSD {
         data.put("wrongPoints", 1);
         data.put("lastEvent", rules.lastEvent);
         data.put("serverTime", System.currentTimeMillis());
+        referee.decorate(data);
         return data;
     }
 
@@ -181,7 +201,7 @@ public final class HubServer extends NanoWSD {
     }
 
     private void sendHostQuestion(Client only) {
-        JSONObject current = store.hostCurrent();
+        JSONObject current = referee.active ? null : store.hostCurrent();
         try {
             send(only, "host-question",
                     message("question", current == null ? JSONObject.NULL : current));
@@ -198,6 +218,13 @@ public final class HubServer extends NanoWSD {
     }
 
     private synchronized void onConnect(Client client) {
+        if (stopped) return;
+        if (timer == null) {
+            timer = new java.util.Timer("casino-referee", true);
+            timer.schedule(new java.util.TimerTask() {
+                @Override public void run() { tickMatch(); }
+            }, 100L, 100L);
+        }
         clients.add(client);
         try { send(client, "state", message("state", state())); }
         catch (Exception e) { Log.e(TAG, "Init state failed", e); }
@@ -227,6 +254,8 @@ public final class HubServer extends NanoWSD {
             return;
         }
         try {
+            if (stopped) return;
+            tickMatch();
             JSONObject obj = new JSONObject(raw);
             String type = obj.optString("type", "");
             switch (type) {
@@ -247,6 +276,7 @@ public final class HubServer extends NanoWSD {
                     }
                     client.playerId = id;
                     activePlayers.put(id, client);
+                    referee.join(id);
                     send(client, "joined", message("player", joined));
                     broadcast();
                     break;
@@ -256,7 +286,7 @@ public final class HubServer extends NanoWSD {
                         send(client, "error", error("لازم تدخل باسمك الأول"));
                         break;
                     }
-                    String rejected = rules.buzz(client.playerId, obj.optInt("roundId", -1));
+                    String rejected = referee.buzz(client.playerId, AutoReferee.integer(obj, "roundId", -1));
                     JSONObject result = new JSONObject().put("ok", rejected == null)
                             .put("reason", rejected == null ? "أنت أول واحد وصل للسيرفر" : rejected);
                     send(client, "buzz-result", result);
@@ -265,6 +295,17 @@ public final class HubServer extends NanoWSD {
                         rules.lastEvent = player.getString("name") + " كسب الجرس";
                         broadcast();
                     }
+                    break;
+                }
+                case "answer": {
+                    if (client.playerId == null || activePlayers.get(client.playerId) != client)
+                        throw new IllegalStateException("لازم تدخل باسمك الأول");
+                    if (referee.answer(client.playerId, AutoReferee.integer(obj, "roundId", -1),
+                            AutoReferee.integer(obj, "choice", -1))) {
+                        send(client, "answer-correct", new JSONObject().put("playerId", client.playerId)
+                                .put("roundId", rules.roundId).put("points", 1));
+                    }
+                    broadcast();
                     break;
                 }
                 case "host-login": {
@@ -290,7 +331,11 @@ public final class HubServer extends NanoWSD {
                         break;
                     }
                     String action = obj.optString("action", "");
+                    if (referee.active && !"auto-start".equals(action) && !"auto-stop".equals(action))
+                        throw new IllegalStateException("اقفل الحكم التلقائي الأول");
                     switch (action) {
+                        case "auto-start": referee.start(obj); break;
+                        case "auto-stop": referee.stop(); break;
                         case "open": rules.open(); break;
                         case "correct": {
                             if (!"answering".equals(rules.phase)) throw new IllegalStateException("مفيش لاعب بيجاوب");
@@ -367,6 +412,7 @@ public final class HubServer extends NanoWSD {
                     }
                     if ("answering".equals(rules.phase))
                         throw new IllegalStateException("احسم الإجابة الأول");
+                    if (referee.active) throw new IllegalStateException("اقفل الحكم التلقائي الأول");
                     JSONArray questions = obj.optJSONArray("questions");
                     store.replaceQuestions(questions);
                     rules.close();
@@ -390,6 +436,8 @@ public final class HubServer extends NanoWSD {
     }
 
     public synchronized void shutdown() {
+        stopped = true;
+        if (timer != null) timer.cancel();
         for (Client c : new ArrayList<>(clients)) {
             try { c.close(CloseCode.GoingAway, "Hub stopped", false); }
             catch (IOException ignored) {}

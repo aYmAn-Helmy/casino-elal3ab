@@ -87,12 +87,18 @@ jobs:
           APK=android/hub/build/outputs/apk/debug/hub-debug.apk
           test -s "$APK"
           unzip -Z1 "$APK" | grep '^assets/' | head -40
-          for path in assets/text_only_1000.json assets/admin.html assets/play.html; do
+          for path in assets/text_only_1000.json assets/party.json assets/admin.html assets/play.html; do
             if ! unzip -Z1 "$APK" | grep -Fx "$path"; then
               echo "Missing $path from hub APK" >&2
               exit 1
             fi
           done
+      - name: Enable KVM for the hosted runner
+        run: |
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -w /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

@@ -21,3 +21,68 @@ select{width:100%;background:#0c1628;border:1px solid #445c80;color:white;border
 .card-action:hover{filter:brightness(1.11)}
 .card-tally{font-size:.72rem;color:var(--muted);margin:0 .3rem;white-space:nowrap}
 .card-count{padding:3px 7px}
+
+/* Timed matches */
+[hidden]{display:none!important}
+button,input,select{font-family:inherit}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.action.primary{background:#65eac2;color:#082e2b}
+.mast{padding:8px 3px 22px}
+.mast h1{font-size:1.1rem;margin:2px 0}
+.mast .brand{letter-spacing:0;font-size:.92rem}
+.phone .mast>div{flex:1}
+.phone .card{padding:17px}
+.phone #status{font-size:1.13rem;margin:16px auto 6px}
+.phone #detail{margin:4px 0;font-size:.93rem}
+.phone .identity{overflow-wrap:anywhere}
+.phone .center-controls .action{font-size:.83rem;padding:8px 13px;min-height:42px}
+.phone .notice:empty,.auto-config .notice:empty,.auto #soundHint,.auto #status:empty{display:none}
+.auto-config{text-align:right}
+.auto-config h2{margin:0}
+details.auto-config{margin:16px 0;background:#101c30;border:1px solid #3c5473;border-radius:15px;padding:12px 14px}
+.auto-config summary{color:#82ebcf;font-weight:750;cursor:pointer}
+.auto-config .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.auto-config #stopAuto{margin-top:10px}
+#bankInfo{color:#ffd36a}
+#matchForm label{font-size:.9rem}
+#matchForm select{padding:10px}
+#rulesHint{margin:0 0 13px}
+#partyStage{margin-top:10px}
+.strip{font-weight:700;color:#aebed6;font-size:.85rem;padding:8px 0;border-top:1px solid #314460}
+.strip>span:first-child{color:#7ceacd}
+#countdown{font-variant-numeric:tabular-nums;color:#fbe2a0;background:#473c2b;border-radius:10px;padding:4px 9px;min-width:54px;font-size:1rem}
+#countdown.urgent{background:#652d3e;color:#ffbecb}
+.topic{font-weight:700;color:var(--gold);font-size:.95em;margin-top:2px}
+.prompt{line-height:1.55;margin:8px 0 16px;font-size:clamp(1.13rem,4.7vw,1.5rem);text-wrap:pretty}
+.answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.choice{display:flex;align-items:center;text-align:right;gap:8px;min-height:64px;width:100%;font-size:1rem;font-weight:700;line-height:1.45;background:#253c59;border:1px solid #8ccbf3;color:white;border-radius:14px;padding:10px;touch-action:manipulation;cursor:pointer}
+.choice b{display:inline-grid;place-content:center;flex:none;background:#45658c;width:25px;height:25px;border-radius:8px;font-size:.83em}
+.choice bdi{overflow-wrap:anywhere}
+.choice:disabled{opacity:1;background:#101d32;color:#dae6f8;-webkit-text-fill-color:currentColor;cursor:default;border-color:#3c5170}
+.choice:disabled b{background:#273c57;color:#bcd0ed}
+.choice:not(:disabled):active,.choice.right{background:#0e594e;border-color:#6bf3c8;color:#fff}
+.choice.right b{background:#7ef5cd;color:#122d2a}
+.reveal{color:#8af5ce;font-weight:800;margin:8px 0 0}
+.auto .buzz-wrap{padding:8px 0 6px}
+.auto .buzzer{width:100%;height:64px;background:#e33854;box-shadow:0 5px #9c1c38,0 10px 24px #120b212e;border:1px solid #fc8094;border-radius:16px;font-size:1.33rem}
+.auto .buzzer:disabled{background:#485772;border-color:#54647e;box-shadow:none}
+.auto .phone,.phone.auto{background:radial-gradient(ellipse at top right,#154343 0,transparent 42%),#0c1526}
+.auto .center-controls{margin-bottom:0}
+.auto #gamePanel{border-color:#42786f}
+.auto #playerName,.champions h2,.score-list li span,.winner{overflow-wrap:anywhere}
+.champions{padding:20px 10px;border-radius:18px;background:linear-gradient(130deg,#483c27,#232d42)}
+.champions span{font-size:3rem}
+.champions p,.champions h2{margin:5px 0}
+.champions h2{color:var(--gold);font-size:1.8em}
+.tv .container{max-width:1560px}
+.tv .grid{grid-template-columns:minmax(0,2fr) minmax(230px,1fr)}
+.tv.auto .choice{font-size:clamp(1.2rem,2vw,2rem);padding:18px;min-height:98px}
+.tv.auto .choice b{width:40px;height:40px}
+.tv.auto .prompt{font-size:clamp(1.6rem,3vw,3rem);margin:16px 0 26px}
+.tv.auto .strip,.tv.auto #event,.tv.auto #countdown,.tv.auto .topic,.tv.auto .score-list,.tv.auto .reveal{font-size:clamp(1.1rem,1.6vw,1.75rem)}
+@media(max-width:720px){.tv .grid{grid-template-columns:1fr}.tv.auto .choice{font-size:1.05rem;padding:9px;min-height:66px}.tv.auto .choice b{width:26px;height:26px}}
+@media(max-width:440px){.phone .container{padding:12px}.phone .mast{padding:0 3px 12px}.phone.auto .card{padding:13px}.phone .choice{padding:8px;gap:6px;font-size:.95rem}.phone .strip{font-size:.77rem}.phone.auto .mast h1{display:none}}
+@media(max-width:355px){.phone .choice{font-size:.86rem;padding:6px}.choice b{width:21px;height:21px}.phone .strip{gap:5px}}
+.phone:not(.auto) #gamePanel:has(#autoBox[open]) :is(#messageArea,#buzzWrap,#feedback){display:none}
+.phone:not(.auto) #gamePanel:has(#autoBox[open]) .identity{padding-bottom:4px}
+.tv.auto .strip{border:0}

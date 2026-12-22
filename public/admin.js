@@ -3,10 +3,15 @@ const $ = (id) => document.getElementById(id);
 const { connectGame, escapeHTML, phaseText } = window.GameUtil;
 let state = null; let isHost = false; let pin = ''; let connected = false;
 let hostQuestion = null;
+const showSettings = Party.setup($('matchForm'), action => ws.send('host-action', action), false);
 function render() {
   $('loginPanel').hidden = isHost;
   $('controls').hidden = !isHost;
   if (!state || !isHost) return;
+  showSettings(state, isHost);
+  $('manualActions').hidden = !!state.auto;
+  $('matchEvent').textContent = state.auto ? state.lastEvent + ' · ' + state.players.map(p => p.name + ' (' + p.score + ')').join('، ') : '';
+  if (state.auto) return;
   $('phase').textContent = phaseText[state.phase];
   $('phase').className = 'pill ' + (state.phase === 'open' ? 'green' : state.phase === 'answering' ? 'gold' : 'red');
   $('round').textContent = state.roundId;
@@ -76,7 +81,7 @@ const ws = connectGame({
     else if (msg.type === 'state') { state = msg.state; render(); }
     else if (msg.type === 'host-question') { hostQuestion = msg.question; render(); }
     else if (msg.type === 'import-ok') { $('questionStatus').textContent = `تم استيراد ${msg.count} سؤال بنجاح`; }
-    else if (msg.type === 'error') { $('feedback').textContent = $('loginFeedback').textContent = msg.message; }
+    else if (msg.type === 'error') { $('matchError').textContent = $('feedback').textContent = $('loginFeedback').textContent = msg.message; }
   }
 });
 $('loginForm').addEventListener('submit', (event) => {
