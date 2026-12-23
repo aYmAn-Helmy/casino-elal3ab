@@ -6,18 +6,38 @@ APK="android/hub/build/outputs/apk/debug/hub-debug.apk"
 test -s "$APK"
 
 adb install -r -g "$APK"
-adb shell am start -n "$PACKAGE/com.ayman.casinohub.HubActivity"
-sleep 3
-# Start the private foreground service through the same button as the player.
-adb shell uiautomator dump /sdcard/hub-ui.xml >/dev/null
-adb pull /sdcard/hub-ui.xml /tmp/hub-ui.xml >/dev/null
-read -r x y < <(python3 - <<'PYT'
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell am start -W -n "$PACKAGE/com.ayman.casinohub.HubActivity"
+# Wait for the actual app, rather than assuming the emulator has finished starting.
+coords=""
+for attempt in $(seq 1 12); do
+  if adb shell uiautomator dump /sdcard/hub-ui.xml >/dev/null &&
+     adb pull /sdcard/hub-ui.xml /tmp/hub-ui.xml >/dev/null; then
+    coords="$(python3 - <<'PYT'
 import re, xml.etree.ElementTree as ET
-button = next(n for n in ET.parse("/tmp/hub-ui.xml").iter("node") if "تشغيل السيرفر" in n.attrib.get("text", ""))
-a,b,c,d = map(int,re.findall(r"\d+",button.attrib["bounds"]))
-print((a+c)//2,(b+d)//2)
+for node in ET.parse("/tmp/hub-ui.xml").iter("node"):
+    if "تشغيل السيرفر" in node.attrib.get("text", ""):
+        a,b,c,d = map(int,re.findall(r"\d+",node.attrib["bounds"]))
+        if c > a and d > b:
+            print((a+c)//2,(b+d)//2)
+            break
 PYT
-)
+)"
+    if [[ -n "$coords" ]]; then break; fi
+  fi
+  # Bring the activity to the foreground after transient emulator overlays.
+  adb shell input keyevent KEYCODE_BACK || true
+  adb shell am start -W -n "$PACKAGE/com.ayman.casinohub.HubActivity" >/dev/null
+  sleep 2
+done
+if [[ -z "$coords" ]]; then
+  adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tail -5 || true
+  adb logcat -d -s CasinoHubService:E CasinoHub:E AndroidRuntime:E | tail -100
+  echo "Could not locate Hub start button" >&2
+  exit 1
+fi
+read -r x y <<< "$coords"
 adb shell input tap "$x" "$y"
 adb forward tcp:3000 tcp:3000
 
