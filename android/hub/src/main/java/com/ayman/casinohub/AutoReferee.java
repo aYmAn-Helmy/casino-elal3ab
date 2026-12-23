@@ -52,6 +52,7 @@ final class AutoReferee {
     private int count, number, attempt;
     private Question current;
     private List<String> choices;
+    private final Map<Integer,String> wrongChoices = new java.util.LinkedHashMap<>();
     private static final int QUESTION_MS = 30000, ANSWER_MS = 8000;
     private long deadline, questionLeft;
     private int wordMs, optionMs, wordCount, optionCount;
@@ -121,6 +122,7 @@ final class AutoReferee {
         questionLeft = 0;
         number = attempt = 0;
         current = null;
+        wrongChoices.clear();
         scores.clear();
         for (String id : connected) scores.put(id, 0);
         active = true;
@@ -184,6 +186,7 @@ final class AutoReferee {
             return;
         }
         current = draw();
+        wrongChoices.clear();
         choices = new ArrayList<>(current.options);
         Collections.shuffle(choices);
         number++;
@@ -222,6 +225,7 @@ final class AutoReferee {
             throw new IllegalArgumentException("الدور مش ليك أو وقت الإجابة خلص");
         if (choice < 0 || choice > 3) throw new IllegalArgumentException("اختيار غير صالح");
         boolean correct = current.answer.equals(choices.get(choice));
+        if (!correct) wrongChoices.put(choice, records.getPlayer(id).getString("name"));
         judge(correct, false);
         return correct;
     }
@@ -291,6 +295,9 @@ final class AutoReferee {
                     .put("level", current.level).put("options", new JSONArray(show ? choices : choices.subList(0, optionCount))));
             if (show) match.put("answer", current.answer);
         }
+        JSONArray wrong = new JSONArray();
+        for (Map.Entry<Integer,String> entry : wrongChoices.entrySet()) wrong.put(new JSONObject().put("choice", entry.getKey()).put("name", entry.getValue()));
+        match.put("wrongChoices", wrong);
         data.put("auto", match);
     }
 }

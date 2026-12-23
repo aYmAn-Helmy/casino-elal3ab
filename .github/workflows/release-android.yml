@@ -44,14 +44,13 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.4.0
+          tag_name: v0.4.1
           target_commitish: ${{ github.sha }}
-          name: Casino El Al3ab v0.4.0
+          name: Casino El Al3ab v0.4.1
           files: |
-            casino-elal3ab.apk
             casino-elal3ab-hub.apk
-            bell.mp3
           body: |
+            الاختيارات الخاطئة تظهر بالأحمر مع اسم اللاعب لكل المشاركين. تحديث Hub فقط.
             شغّل تطبيق Hub على موبايل أندرويد واحد واضغط «العب بحكم تلقائي». باقي اللاعبين يمسحوا QR من نفس الشبكة.
             1008 سؤال بأربع اختيارات و14 قسم و3 مستويات، بالإضافة إلى 1000 سؤال للمذيع اليدوي.
             السؤال على الشاشة كلمة كلمة والاختيارات واحدة واحدة. 30 ثانية، تقف عند الجرس. الفائز فقط يختار أ، ب، ج، د خلال 8 ثواني. بعد الغلط أو انتهاء المهلة يكمل العرض من نفس المكان.

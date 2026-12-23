@@ -7,15 +7,15 @@ android {
         applicationId 'com.ayman.casinoelal3ab.hub'
         minSdk 23
         targetSdk 34
-        versionCode 3
-        versionName '0.4.0'
+        versionCode 4
+        versionName '0.4.1'
     }
     buildTypes { release { minifyEnabled false } }
     // Reuse exactly the browser pages and both offline question banks of the CasaOS version.
     sourceSets {
         main {
             assets.srcDirs += [
-                file("${rootProject.projectDir}/../public"),
+                file("${buildDir}/generated/hubPublic"),
                 file("${rootProject.projectDir}/../questions")
             ]
         }
@@ -33,3 +33,10 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
 }
+
+// Hub-only UI overrides; leave CasaOS public assets unchanged.
+tasks.register('copyHubPublic', Sync) {
+    from("${rootProject.projectDir}/../public") { exclude 'shared.js', 'style.css' }
+    into("${buildDir}/generated/hubPublic")
+}
+tasks.named('preBuild').configure { dependsOn 'copyHubPublic' }
