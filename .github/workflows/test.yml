@@ -16,6 +16,16 @@ jobs:
           node-version: "24"
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - name: Verify complete progressive match over WebSockets
+        run: |
+          DATA_DIR="$(mktemp -d)" ADMIN_PIN=github-actions-secret-24680 node server/index.js &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health; then break; fi
+            sleep 1
+          done
+          HUB_PIN=github-actions-secret-24680 node scripts/verify-android-hub-ws.js
       - name: Validate install script and Docker Compose
         run: |
           bash -n install-casaos.sh doctor-casaos.sh

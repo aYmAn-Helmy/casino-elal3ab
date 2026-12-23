@@ -89,7 +89,7 @@ test('late or absent answers, disconnect, and three attempts terminate reliably'
   for (const id of [a,b]) g.setConnected(id,false);
   advance(4500); assert.equal(g.phase,'waiting');
   g.setConnected(b,true); advance(5000); assert.equal(g.phase,'open');
-  advance(15000); assert.equal(g.phase,'reveal');
+  advance(30000); assert.equal(g.phase,'reveal');
   assert.equal(g.getPlayer(b).score,0);
   ref.stop(); advance(999999); assert.equal(g.phase,'closed');
   assert.equal(g.state().auto,null);
@@ -129,7 +129,7 @@ test('all filtered decks can serve 20 rounds, even across exhaustion, without re
         assert.ok(q.options.includes(q.answer));
         if (seen.size < 24) assert.ok(!seen.has(q.text));
         seen.add(q.text); match.add(q.text);
-        advance(15000); advance(4500);
+        advance(30000); advance(4500);
       }
       assert.equal(match.size,20);
     }
@@ -137,4 +137,53 @@ test('all filtered decks can serve 20 rounds, even across exhaustion, without re
   }
   ref.stop();g.nextQuestion();
   assert.equal(g.questions.hostCurrent().answer,'إجابة خاصة');
+});
+
+
+test('words and choices pause at buzz and continue on the remaining 30-second clock', t => {
+  const {g,ref,a,b,advance,correct}=fixture(t);
+  assert.throws(()=>ref.start({wordMs:0}));
+  ref.start({wordMs:400,optionMs:1000});
+  ref.deck.draw=()=>({text:'واحد اثنين ثلاثة أربعة',options:['الأول','الثاني','الثالث','الرابع'],answer:'الثاني',category:'اختبار',level:1});
+  advance(5000);
+  assert.equal(g.state().question.text,'واحد');
+  assert.equal(g.state().auto.questionRemainingMs,30000);
+  assert.deepEqual(g.state().question.options,[]);
+  advance(450);
+  assert.equal(g.state().question.text,'واحد اثنين');
+  assert.ok(g.buzz(a,g.roundId).ok);
+  const frozen=g.state().question;
+  assert.equal(g.state().auto.questionRemainingMs,29550);
+  assert.equal(advance(5000),false);
+  assert.deepEqual(g.state().question,frozen);
+  advance(3000);
+  assert.deepEqual(g.state().question,frozen);
+  assert.equal(g.state().auto.questionRemainingMs,29550);
+  assert.equal(g.getPlayer(a).score,-1);
+  advance(349);
+  assert.equal(g.state().question.text,'واحد اثنين');
+  advance(1);
+  assert.equal(g.state().question.text,'واحد اثنين ثلاثة');
+  advance(1400);
+  assert.equal(g.state().question.text,'واحد اثنين ثلاثة أربعة');
+  assert.deepEqual(g.state().question.options,['الأول']);
+  advance(250);
+  assert.ok(g.buzz(b,g.roundId).ok);
+  const frozenChoices=g.state().question;
+  assert.equal(g.state().auto.questionRemainingMs,27550);
+  assert.equal(advance(2500),false);
+  assert.deepEqual(g.state().question,frozenChoices);
+  assert.equal(ref.answer(b,g.roundId,0),false);
+  assert.deepEqual(g.state().question,frozenChoices);
+  advance(749);
+  assert.deepEqual(g.state().question.options,['الأول']);
+  advance(1);
+  assert.deepEqual(g.state().question.options,['الأول','الثاني']);
+  advance(2000);
+  assert.equal(g.state().question.options.length,4);
+  assert.ok(g.buzz(a,g.roundId).ok);
+  assert.equal(ref.answer(a,g.roundId,correct()),true);
+  assert.equal(g.state().auto.answer,'الثاني');
+  assert.equal(g.getPlayer(a).score,0);
+  assert.equal(g.getPlayer(b).score,-1);
 });

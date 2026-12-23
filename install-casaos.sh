@@ -91,7 +91,7 @@ docker compose -f docker-compose.yml up -d --build
 # Optional: download the signed (debug) Android client from the project release.
 # If GitHub is unreachable the web client remains fully playable.
 APK="$DATA_ROOT/apk/casino-elal3ab.apk"
-APK_RELEASE="https://github.com/aYmAn-Helmy/casino-elal3ab/releases/download/v0.1.3/casino-elal3ab.apk"
+APK_RELEASE="https://github.com/aYmAn-Helmy/casino-elal3ab/releases/download/v0.4.0/casino-elal3ab.apk"
 tempfile="$(mktemp "$DATA_ROOT/apk/.casino-apk.XXXXXX")"
 if curl -fLsS --connect-timeout 8 --max-time 90 "$APK_RELEASE" -o "$tempfile" && [[ -s "$tempfile" ]]; then
   mv -f "$tempfile" "$APK"

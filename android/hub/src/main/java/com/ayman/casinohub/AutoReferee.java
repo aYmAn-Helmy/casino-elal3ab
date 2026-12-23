@@ -52,7 +52,11 @@ final class AutoReferee {
     private int count, number, attempt;
     private Question current;
     private List<String> choices;
-    private long deadline;
+    private static final int QUESTION_MS = 30000, ANSWER_MS = 8000;
+    private long deadline, questionLeft;
+    private int wordMs, optionMs, wordCount, optionCount;
+    private String[] words;
+
     boolean active;
 
     AutoReferee(BuzzerRules rules, Records records, Set<String> connected, Clock clock, InputStream source) throws Exception {
@@ -95,9 +99,13 @@ final class AutoReferee {
         if (connected.isEmpty()) throw new IllegalStateException("لازم لاعب واحد على الأقل يدخل الأول");
         int total = integer(msg, "count", 10);
         int level = integer(msg, "level", 0);
+        int wordSpeed = integer(msg, "wordMs", 400);
+        int optionSpeed = integer(msg, "optionMs", 1000);
         String category = msg.has("category") ? msg.getString("category") : "";
         if ((total != 5 && total != 10 && total != 15 && total != 20) || level < 0 || level > 3 ||
-                (!category.isEmpty() && !categories.contains(category)))
+                (!category.isEmpty() && !categories.contains(category)) ||
+                (wordSpeed != 200 && wordSpeed != 400 && wordSpeed != 600 && wordSpeed != 800) ||
+                (optionSpeed != 500 && optionSpeed != 1000 && optionSpeed != 1500))
             throw new IllegalArgumentException("راجع إعدادات الماتش");
         pool.clear();
         for (Question q : bank) {
@@ -108,6 +116,9 @@ final class AutoReferee {
         rotation.clear();
         last = null;
         count = total;
+        wordMs = wordSpeed;
+        optionMs = optionSpeed;
+        questionLeft = 0;
         number = attempt = 0;
         current = null;
         scores.clear();
@@ -178,12 +189,31 @@ final class AutoReferee {
         number++;
         attempt = 1;
         rules.roundId++;
-        transition("open", 15000, "اللي يعرف الإجابة يضرب الجرس");
+        words = current.text.trim().split("\\s+");
+        wordCount = 1;
+        optionCount = 0;
+        questionLeft = QUESTION_MS;
+        transition("open", QUESTION_MS, "اللي يعرف الإجابة يضرب الجرس");
+    }
+    private boolean progress(long now) {
+        long elapsed = Math.max(0, QUESTION_MS - (deadline - now));
+        int shownWords = (int) Math.min(words.length, 1 + elapsed / wordMs);
+        int shownOptions = (int) Math.min(4, Math.max(0,
+                (elapsed - (words.length - 1L) * wordMs) / optionMs));
+        boolean changed = shownWords != wordCount || shownOptions != optionCount;
+        wordCount = shownWords;
+        optionCount = shownOptions;
+        return changed;
     }
     String buzz(String id, int round) {
-        if (active && clock.now() >= deadline) return "انتهى وقت الجرس";
+        long now = clock.now();
+        if (active && now >= deadline) return "انتهى وقت الجرس";
         String rejected = rules.buzz(id, round);
-        if (active && rejected == null) deadline = clock.now() + 8000;
+        if (active && rejected == null) {
+            progress(now);
+            questionLeft = Math.max(0, deadline - now);
+            deadline = now + ANSWER_MS;
+        }
         return rejected;
     }
     boolean answer(String id, int round, int choice) throws Exception {
@@ -206,11 +236,13 @@ final class AutoReferee {
         if (!correct && attempt < 3 && !connected.isEmpty()) {
             attempt++;
             rules.roundId++;
-            transition("open", 7000, result + " · الجرس مفتوح للكل");
+            transition("open", (int) questionLeft, result + " · الجرس مفتوح للكل");
         } else transition("reveal", 4500, result);
     }
     boolean tick() throws Exception {
-        if (!active || deadline == 0 || clock.now() < deadline) return false;
+        if (!active || deadline == 0) return false;
+        long now = clock.now();
+        if (now < deadline) return "open".equals(rules.phase) && progress(now);
         switch (rules.phase) {
             case "ready": next(); break;
             case "open": transition("reveal", 4500, "وقت الجرس خلص"); break;
@@ -222,6 +254,14 @@ final class AutoReferee {
             default: return false;
         }
         return true;
+    }
+    private static String visibleWords(String[] words, int count) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            if (i > 0) text.append(' ');
+            text.append(words[i]);
+        }
+        return text.toString();
     }
     void decorate(JSONObject data) throws Exception {
         data.put("partyBank", new JSONObject().put("total", size()).put("categories", new JSONArray(categories)));
@@ -239,12 +279,17 @@ final class AutoReferee {
         Collections.sort(board, (a,b) -> Integer.compare(b.optInt("score"), a.optInt("score")));
         data.put("players", new JSONArray(board));
         JSONObject match = new JSONObject().put("count", count).put("number", number)
-                .put("attempt", attempt).put("remainingMs", Math.max(0L, deadline - clock.now()));
+                .put("attempt", attempt).put("remainingMs", Math.max(0L, deadline - clock.now()))
+                .put("questionRemainingMs", "answering".equals(rules.phase) ? questionLeft :
+                        "open".equals(rules.phase) ? Math.max(0L, deadline - clock.now()) : 0)
+                .put("wordMs", wordMs).put("optionMs", optionMs);
         data.put("question", JSONObject.NULL);
         if (current != null) {
-            data.put("question", new JSONObject().put("text", current.text).put("category", current.category)
-                    .put("level", current.level).put("options", new JSONArray(choices)));
-            if ("reveal".equals(rules.phase) || "finished".equals(rules.phase)) match.put("answer", current.answer);
+            boolean show = "reveal".equals(rules.phase) || "finished".equals(rules.phase);
+            String visible = show ? current.text : visibleWords(words, wordCount);
+            data.put("question", new JSONObject().put("text", visible).put("category", current.category)
+                    .put("level", current.level).put("options", new JSONArray(show ? choices : choices.subList(0, optionCount))));
+            if (show) match.put("answer", current.answer);
         }
         data.put("auto", match);
     }

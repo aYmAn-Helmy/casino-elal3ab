@@ -40,9 +40,19 @@ function clamp(raw, fallback, min, max) {
 function send(ws, type, data = {}) {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type, ...data }));
 }
+// Only a separate display connection receives question text or choices in auto mode.
+function playerState(state) {
+  if (!state.auto) return state;
+  const { answer, ...auto } = state.auto;
+  return { ...state, question: null, auto };
+}
+function stateFor(ws, state = game.state()) {
+  return ws.screen && !ws.playerId ? state : playerState(state);
+}
 function broadcastState() {
   const state = game.state();
-  for (const ws of sockets) send(ws, 'state', { state });
+  const mobile = playerState(state);
+  for (const ws of sockets) send(ws, 'state', { state: ws.screen && !ws.playerId ? state : mobile });
 }
 function broadcastHostQuestion() {
   const question = hostQuestion();
@@ -140,12 +150,13 @@ server.on('upgrade', (req, socket, head) => {
 });
 wss.on('connection', (ws) => {
   ws.playerId = null;
+  ws.screen = false;
   ws.isHost = false;
   ws.failedLogins = 0;
   ws.alive = true;
   sockets.add(ws);
   ws.on('pong', () => { ws.alive = true; });
-  send(ws, 'state', { state: game.state() });
+  send(ws, 'state', { state: stateFor(ws) });
   ws.on('message', (buffer) => {
     let msg;
     try { msg = JSON.parse(buffer.toString()); }
@@ -153,7 +164,12 @@ wss.on('connection', (ws) => {
     if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return;
     try {
       tickMatch();
-      if (msg.type === 'join') {
+      if (msg.type === 'screen-view') {
+        if (ws.playerId) throw Error('افتح شاشة العرض على اتصال منفصل');
+        ws.screen = true;
+        send(ws, 'state', { state: stateFor(ws) });
+      } else if (msg.type === 'join') {
+        ws.screen = false;
         const player = game.join(msg.name, msg.token);
         const prev = activePlayers.get(player.id);
         if (prev && prev !== ws) { send(prev, 'error', { message: 'تم تسجيل الدخول من جهاز تاني' }); prev.close(1000); }
@@ -183,7 +199,7 @@ wss.on('connection', (ws) => {
         ws.isHost = true;
         ws.failedLogins = 0;
         send(ws, 'host-ok');
-        send(ws, 'state', { state: game.state() });
+        send(ws, 'state', { state: stateFor(ws) });
         send(ws, 'host-question', { question: hostQuestion() });
       } else if (msg.type === 'host-action') {
         if (!ws.isHost) { fail(ws, 'مطلوب تسجيل دخول المذيع'); return; }

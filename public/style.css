@@ -86,3 +86,17 @@ details.auto-config{margin:16px 0;background:#101c30;border:1px solid #3c5473;bo
 .phone:not(.auto) #gamePanel:has(#autoBox[open]) :is(#messageArea,#buzzWrap,#feedback){display:none}
 .phone:not(.auto) #gamePanel:has(#autoBox[open]) .identity{padding-bottom:4px}
 .tv.auto .strip{border:0}
+
+/* Player controller: large one-thumb buzzer; choices are letters only. */
+.phone.auto .buzzer{width:min(74vw,320px);height:auto;aspect-ratio:1;border-radius:50%;font-size:clamp(1.75rem,7vw,2.4rem);border:6px solid #f8798d;box-shadow:0 10px #9c1c38,0 20px 40px #090d1c66;background:radial-gradient(circle at 35% 24%,#ff6c86,#df2748 75%)}
+.phone.auto .buzzer:disabled{background:#39485f;border-color:#54647e;box-shadow:0 6px #27354a}
+.phone.auto .buzz-wrap{padding:22px 0 24px}
+.phone .letter-answers{gap:14px;margin:18px 0 10px}
+.phone .letter-answers .choice{justify-content:center;min-height:clamp(88px,18vh,148px);font-size:clamp(2.1rem,10vw,3.5rem);text-align:center;font-weight:800;background:#234561;color:#fff;border:2px solid #80d4f8}
+.phone .letter-answers .choice:active:not(:disabled){background:#126c5a;border-color:#8cf3d1}
+.phone .letter-answers .choice:disabled{opacity:.5}
+.tv .display-option{cursor:default;background:#101d32;border-color:#3c5170}
+.tv .display-option.right{background:#0e594e;border-color:#6bf3c8}
+.tv .choice.pending{visibility:hidden}
+.tv .paused-label{font-size:clamp(1rem,1.5vw,1.5rem);color:#ffd36a;margin-top:20px}
+.tv .prompt{min-height:3.2em}

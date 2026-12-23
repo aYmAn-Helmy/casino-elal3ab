@@ -195,9 +195,25 @@ public final class HubServer extends NanoWSD {
         return new JSONObject().put(key, value);
     }
 
+    private JSONObject playerState(JSONObject state) throws Exception {
+        if (state.isNull("auto")) return state;
+        JSONObject mobile = new JSONObject(state.toString());
+        mobile.put("question", JSONObject.NULL);
+        mobile.getJSONObject("auto").remove("answer");
+        return mobile;
+    }
+
+    private JSONObject stateFor(Client client) throws Exception {
+        JSONObject state = state();
+        return client.screen && client.playerId == null ? state : playerState(state);
+    }
+
     private void broadcast() throws Exception {
-        JSONObject payload = message("state", state());
-        for (Client client : new ArrayList<>(clients)) send(client, "state", payload);
+        JSONObject state = state();
+        JSONObject display = message("state", state);
+        JSONObject mobile = message("state", playerState(state));
+        for (Client client : new ArrayList<>(clients))
+            send(client, "state", client.screen && client.playerId == null ? display : mobile);
     }
 
     private void sendHostQuestion(Client only) {
@@ -226,7 +242,7 @@ public final class HubServer extends NanoWSD {
             }, 100L, 100L);
         }
         clients.add(client);
-        try { send(client, "state", message("state", state())); }
+        try { send(client, "state", message("state", stateFor(client))); }
         catch (Exception e) { Log.e(TAG, "Init state failed", e); }
     }
 
@@ -259,7 +275,14 @@ public final class HubServer extends NanoWSD {
             JSONObject obj = new JSONObject(raw);
             String type = obj.optString("type", "");
             switch (type) {
+                case "screen-view": {
+                    if (client.playerId != null) throw new IllegalStateException("افتح شاشة العرض على اتصال منفصل");
+                    client.screen = true;
+                    send(client, "state", message("state", stateFor(client)));
+                    break;
+                }
                 case "join": {
+                    client.screen = false;
                     JSONObject joined = store.join(obj.optString("name", ""),
                             obj.optString("token", ""));
                     String id = joined.getString("id");
@@ -321,7 +344,7 @@ public final class HubServer extends NanoWSD {
                     client.isHost = true;
                     client.failedLogins = 0;
                     send(client, "host-ok", null);
-                    send(client, "state", message("state", state()));
+                    send(client, "state", message("state", stateFor(client)));
                     sendHostQuestion(client);
                     break;
                 }
@@ -451,7 +474,7 @@ public final class HubServer extends NanoWSD {
     private final class Client extends WebSocket {
         final boolean allowed;
         String playerId;
-        boolean isHost;
+        boolean isHost, screen;
         int failedLogins;
 
         Client(IHTTPSession handshake, boolean allowed) {

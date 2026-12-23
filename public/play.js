@@ -47,7 +47,8 @@ function render() {
     $('online').textContent = state.players.filter(p => p.connected).length + ' متصل';
     $('intro').textContent = state.auto ? 'الحكم التلقائي شغّال. ادخل باسمك وشارك من موبايلك.' : 'ادخل باسمك واستنى الجرس. لو إنت صاحب الغرفة تقدر تشغّل الحكم التلقائي وتلعب مع أصحابك.';
     showSettings(state, authorized);
-    $('autoBox').hidden = !state.partyBank;
+    $('autoBox').hidden = !state.partyBank || (!!state.auto && state.phase !== 'finished' && !authorized);
+    $('standings').hidden = !!state.auto && state.phase !== 'finished';
     $('autoBox').querySelector('summary').textContent = state.auto ?
       (state.phase === 'finished' ? 'العب تاني · إعدادات الماتش' : 'إدارة الماتش لصاحب الغرفة') : 'حكم تلقائي · العب مع أصحابك';
     const mine = state.players.find((p) => player && p.id === player.id);
@@ -64,16 +65,17 @@ function render() {
   $('status').textContent = state ? phaseText[state.phase] : 'جاري الاتصال';
   if (state) Party.paint(state.auto ? {...state, auto:{...state.auto, remainingMs: Math.max(0, clockUntil - performance.now())}} : state,
     socketUp && state.phase === 'answering' && state.winnerId === player.id &&
-    submitted !== state.roundId && performance.now() < clockUntil);
-  $('buzzWrap').hidden = !!state?.auto && state.phase !== 'open';
-  $('messageArea').hidden = !!state?.auto && ['finished','ready','waiting'].includes(state.phase) && socketUp;
+    submitted !== state.roundId && performance.now() < clockUntil, true);
+  $('buzzWrap').hidden = !!state?.auto && ((state.phase === 'answering' && state.winnerId === player.id) || state.phase === 'finished');
+  $('messageArea').hidden = !!state?.auto && ['ready','waiting'].includes(state.phase) && socketUp;
   if (state?.auto) {
     const turn = state.winnerId === player.id;
     if (performance.now() >= clockUntil) $('buzzer').disabled = true;
     $('status').textContent = !socketUp ? 'جاري إعادة الاتصال' :
       state.phase === 'answering' ? (turn ? 'دورك! اختار إجابة' : state.winnerName + ' بيجاوب') :
-      state.phase === 'open' ? 'محاولة ' + state.auto.attempt + ' من 3' : '';
-    $('detail').textContent = state.phase === 'answering' ? (turn ? 'دوس على اختيار واحد بس' : 'استنى نتيجة الإجابة') : state.lastEvent;
+      state.phase === 'open' ? 'الجرس مفتوح' :
+      state.phase === 'finished' ? 'انتهى الماتش' : '';
+    $('detail').textContent = state.phase === 'finished' ? 'شوف الترتيب النهائي على شاشة العرض' : state.phase === 'answering' ? (turn ? 'دوس على اختيار واحد بس' : 'استنى نتيجة الإجابة') : state.lastEvent;
     $('buzzer').textContent = '🔔 اضرب الجرس';
     return;
   }

@@ -2,11 +2,12 @@
 const $ = (id) => document.getElementById(id);
 const { connectGame, escapeHTML, phaseText } = window.GameUtil;
 connectGame({
-  onOpen() { $('connection').className = 'pill green'; $('connection').textContent = 'متصل مباشر'; },
+  onOpen(api) { api.send('screen-view'); $('connection').className = 'pill green'; $('connection').textContent = 'متصل مباشر'; },
   onClose() { $('connection').className = 'pill red'; $('connection').textContent = 'الاتصال مقطوع'; },
   onMessage(msg) {
     if (msg.type !== 'state') return;
     const s = msg.state;
+    // The initial state of a new socket is intentionally controller-only.
     $('manualScreen').hidden = !!s.auto;
     Party.paint(s);
     $('room').textContent = s.roomName;

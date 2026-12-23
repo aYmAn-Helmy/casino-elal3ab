@@ -108,10 +108,11 @@ class Game {
     if (this.phase !== 'open') return { ok: false, reason: 'الجرس مقفول' };
     if (!Number.isInteger(submittedRoundId) || submittedRoundId !== this.roundId) return { ok: false, reason: 'ضغطة من جولة قديمة' };
     if (this.referee.active) {
-      if (!this.connected.has(playerId) || this.referee.clock() >= this.referee.deadline) {
+      const now = this.referee.clock();
+      if (!this.connected.has(playerId) || now >= this.referee.deadline) {
         return { ok: false, reason: 'انتهى وقت الجرس' };
       }
-      this.referee.buzzed();
+      this.referee.buzzed(now);
     }
     this.winnerId = playerId;
     this.phase = 'answering';

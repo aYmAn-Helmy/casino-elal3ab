@@ -111,3 +111,14 @@ Authenticated host commands:
 Yellow deducts 1 and increments `players[].yellow_cards`; red deducts 3 and increments `players[].red_cards`. No kick/ban implied. `reset-scores` also clears both card counts.
 
 Optional real bell: `GET /bell.mp3` serves `DATA_DIR/bell.mp3`, or 404 if unavailable; browser falls back to procedural bell.
+
+
+## Automatic referee and progressive TV display (v0.4.0)
+
+Authorized start command:
+```json
+{ "type": "host-action", "action": "auto-start", "count": 10, "category": "", "level": 0, "wordMs": 400, "optionMs": 1000 }
+```
+Supported speeds: wordMs 200/400/600/800, optionMs 500/1000/1500. Stop with host-action auto-stop.
+A separate, unjoined TV socket sends `{"type":"screen-view"}`. Only such sockets receive question text and progressively revealed choices in automatic mode. All player/host controller sockets receive question:null and no auto.answer; the manual mode protocol is unchanged. The display route is public on the local network, not an anti-cheating security boundary.
+The opening countdown is 5 seconds. The first word appears as the buzzer opens and subsequent words are emitted progressively. Once text completes, options appear in stable order. The server owns the 30-second active question clock; while answering, it freezes question progress and questionRemainingMs and starts the 8-second answering clock (remainingMs). A wrong or missed answer subtracts configured WRONG_POINTS and reopens for all with a new roundId and the remaining question clock, up to three attempts. The TV receives the full question, choices and auto.answer at reveal. Only the current buzzer winner may send `{"type":"answer","roundId":7,"choice":0}`, where choices 0–3 correspond to أ، ب، ج، د.

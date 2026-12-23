@@ -7,8 +7,8 @@ android {
         applicationId 'com.ayman.casinoelal3ab.hub'
         minSdk 23
         targetSdk 34
-        versionCode 2
-        versionName '0.3.0'
+        versionCode 3
+        versionName '0.4.0'
     }
     buildTypes { release { minifyEnabled false } }
     // Reuse exactly the browser pages and both offline question banks of the CasaOS version.
